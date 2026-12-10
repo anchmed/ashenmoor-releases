@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="screen-orientation" content="landscape">
+    <title>Ashenmoor: The Sunken Sigil</title>
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #000;
+            color: #e8dcc8;
+            font-family: system-ui, sans-serif;
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+        canvas#glcanvas {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            position: absolute;
+            inset: 0;
+            background: #000;
+            z-index: 0;
+            outline: none;
+            touch-action: none;
+        }
+        .overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+            box-sizing: border-box;
+        }
+        #start {
+            background: rgba(0, 0, 0, 0.72);
+            cursor: pointer;
+        }
+        #start h1 {
+            margin: 0 0 8px;
+            font-weight: 600;
+            letter-spacing: 0.12em;
+            font-size: 28px;
+            color: #e6c56e;
+        }
+        #start .sub {
+            margin: 0 0 28px;
+            letter-spacing: 0.08em;
+            font-size: 14px;
+            color: #9ec9c9;
+        }
+        #start .cta {
+            border: 1px solid #e6c56e;
+            color: #e6c56e;
+            padding: 14px 28px;
+            font-size: 18px;
+            border-radius: 4px;
+        }
+        #start .note {
+            margin-top: 28px;
+            font-size: 13px;
+            color: #8a8378;
+            max-width: 28em;
+            line-height: 1.45;
+        }
+        #start.hidden { display: none; }
+        #sound-hint {
+            display: none;
+            position: absolute;
+            right: max(12px, env(safe-area-inset-right));
+            bottom: max(12px, env(safe-area-inset-bottom));
+            z-index: 50;
+            border: 1px solid #e6c56e;
+            background: rgba(0, 0, 0, 0.82);
+            color: #e6c56e;
+            padding: 10px 14px;
+            min-height: 44px;
+            font-size: 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            pointer-events: auto;
+            font-family: inherit;
+        }
+        #sound-hint.show { display: block; }
+        #audiodebug {
+            display: none;
+            position: absolute;
+            left: max(8px, env(safe-area-inset-left));
+            top: max(8px, env(safe-area-inset-top));
+            z-index: 51;
+            max-width: min(520px, 94vw);
+            max-height: 62vh;
+            overflow: auto;
+            background: rgba(0, 0, 0, 0.88);
+            color: #c8f0c8;
+            font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
+            padding: 8px 10px 12px;
+            white-space: pre-wrap;
+            pointer-events: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        #audiodebug.show { display: block; }
+        #audiodebug .toolbar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+            pointer-events: auto;
+        }
+        #audiodebug .toolbar button {
+            border: 1px solid #e6c56e;
+            background: #111;
+            color: #e6c56e;
+            padding: 8px 12px;
+            min-height: 44px;
+            font-size: 14px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        #rotate {
+            display: none;
+            background: #000;
+            z-index: 60;
+        }
+        #rotate .icon { font-size: 48px; margin-bottom: 16px; }
+        @media (orientation: portrait) {
+            #rotate { display: flex; }
+        }
+        @media (orientation: landscape) {
+            #rotate { display: none; }
+        }
+
+        #loading {
+            z-index: 20;
+            background: #05060c;
+            padding: 0;
+        }
+        #loading img.bg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center;
+            pointer-events: none;
+        }
+        #loading .caption {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1;
+            padding: 56px 24px max(28px, env(safe-area-inset-bottom));
+            background: linear-gradient(transparent, rgba(0, 0, 0, 0.88) 55%);
+        }
+        #loading h1, #email-overlay h1 {
+            margin: 0 0 8px;
+            font-weight: 600;
+            letter-spacing: 0.14em;
+            font-size: 28px;
+            color: #e6c56e;
+        }
+        #loading .bar {
+            width: min(320px, 70vw);
+            height: 4px;
+            margin: 16px auto 12px;
+            background: rgba(230, 197, 110, 0.25);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+        #loading .bar > span {
+            display: block;
+            height: 100%;
+            width: 0%;
+            background: #e6c56e;
+            border-radius: 2px;
+        }
+        #loading .bar.indet > span {
+            width: 32%;
+            animation: loadslide 1.2s ease-in-out infinite;
+        }
+        @keyframes loadslide {
+            0% { transform: translateX(-120%); }
+            100% { transform: translateX(360%); }
+        }
+        #loading .status {
+            margin: 0;
+            font-size: 15px;
+            letter-spacing: 0.08em;
+            color: #e8dcc8;
+        }
+        #loading.hidden, #email-overlay.hidden, #start.hidden { display: none; }
+        #email-overlay {
+            z-index: 25;
+            background: rgba(0, 0, 0, 0.78);
+            touch-action: auto;
+            -webkit-user-select: text;
+            user-select: text;
+            pointer-events: auto;
+        }
+        #email-overlay form {
+            width: min(420px, 92vw);
+            text-align: center;
+        }
+        #email-overlay .sub {
+            margin: 0 0 18px;
+            letter-spacing: 0.08em;
+            font-size: 14px;
+            color: #9ec9c9;
+        }
+        #email-overlay .lead {
+            margin: 0 0 18px;
+            font-size: 15px;
+            line-height: 1.45;
+            color: #e8dcc8;
+        }
+        #email-overlay label {
+            display: block;
+            text-align: left;
+            font-size: 13px;
+            color: #c8bda8;
+            margin-bottom: 6px;
+        }
+        #email-overlay input[type="email"] {
+            display: block;
+            width: 100%;
+            box-sizing: border-box;
+            background: #0b0c14;
+            color: #e8dcc8;
+            border: 1px solid #e6c56e;
+            border-radius: 4px;
+            padding: 12px 12px;
+            font-size: 16px;
+            font-family: inherit;
+            touch-action: auto;
+            -webkit-user-select: text;
+            user-select: text;
+        }
+        #email-overlay .error {
+            margin: 10px 0 0;
+            min-height: 1.2em;
+            font-size: 13px;
+            color: #f2594c;
+        }
+        #email-overlay .error:empty { display: none; }
+        #email-overlay .actions {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 18px;
+        }
+        #email-overlay button {
+            border: 1px solid #e6c56e;
+            background: transparent;
+            color: #e6c56e;
+            padding: 12px 24px;
+            min-height: 44px;
+            font-size: 17px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        #email-overlay button.secondary {
+            border-color: #8a8378;
+            color: #c8bda8;
+        }
+        #email-overlay .switch {
+            margin: 16px 0 0;
+        }
+        #email-overlay .switch a, #email-change {
+            color: #9ec9c9;
+            font-size: 14px;
+        }
+        #email-overlay .note {
+            margin: 18px 0 0;
+            font-size: 13px;
+            color: #8a8378;
+            line-height: 1.45;
+        }
+        #email-overlay.change #email-cancel { display: inline-block; }
+        #email-cancel { display: none; }
+    </style>
+</head>
+<body>
+    <canvas id="glcanvas" tabindex="1"></canvas>
+
+    <div id="loading" class="overlay" aria-live="polite">
+        <img class="bg" src="loading.jpg?v=20261121-nover" alt="">
+        <div class="caption">
+            <h1>ASHENMOOR</h1>
+            <div class="bar" id="load-bar"><span id="load-bar-fill"></span></div>
+            <p class="status" id="load-status">Loading…</p>
+        </div>
+    </div>
+    <div id="email-overlay" class="overlay hidden">
+        <form id="email-form" autocomplete="on" novalidate>
+            <h1>ASHENMOOR</h1>
+            <p class="sub">The Sunken Sigil</p>
+            <p class="lead" id="email-lead">Enter your email to save and load your games on this playtest server.</p>
+            <label for="player-email">Email</label>
+            <input id="player-email" name="email" type="email" autocomplete="email" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="email" required>
+            <p class="error" id="email-error"></p>
+            <div class="actions">
+                <button type="submit" id="email-continue">Continue</button>
+                <button type="button" class="secondary" id="email-cancel">Cancel</button>
+            </div>
+            <p class="switch"><a href="#" id="email-change">Not you? Change email</a></p>
+            <p class="note" id="email-note">Saves are kept under this email on the playtest server. There is no password — anyone who knows the address can load those saves.</p>
+        </form>
+    </div>
+    <div id="start" class="overlay hidden" role="button" aria-label="Tap to start">
+        <h1>ASHENMOOR</h1>
+        <p class="sub">The Sunken Sigil</p>
+        <div class="cta">Tap to start</div>
+        <p class="note">Turn the iPad sideways. During play, tap Save/Load on the button row (or F5 / F9 on a Magic Keyboard). Saves are kept on this computer's playtest server.</p>
+    </div>
+    <div id="rotate" class="overlay">
+        <div class="icon">⟳</div>
+        <p>Rotate your iPad to landscape</p>
+    </div>
+    <button type="button" id="sound-hint" aria-label="Tap to enable sound">Tap to enable sound</button>
+    <div id="audiodebug" hidden>
+        <div class="toolbar">
+            <button type="button" id="audiobeep">Play test beep</button>
+            <button type="button" id="audiodebug-close">Close</button>
+        </div>
+        <pre id="audiodebug-log"></pre>
+    </div>
+    <!-- gl.js: vendored from miniquad 0.4.11 (macroquad 0.4.16). audio.js: vendored from quad-snd 0.2.8, with iOS unlock in audio-unlock.js. -->
+    <script src="audio-unlock.js?v=20261209-fa06fc6"></script>
+    <script src="gl.js?v=20261209-fa06fc6"></script>
+    <script src="audio.js?v=20261209-fa06fc6"></script>
+    <!-- Where saves go: "server" = the LAN save server (serve.py), "browser" = this
+         browser's own storage (the GitHub Pages copy sets this), "auto" = ask
+         api/health once at startup. ?saves=server|browser in the URL overrides it. -->
+    <script>window.ASHENMOOR_SAVES = "browser";</script>
+    <script src="saves.js?v=20261209-fa06fc6"></script>
+    <script>
+        (function () {
+            var started = false;
+            var wasmBuffer = null;
+            var changingEmail = false;
+            var wasmUrl = "ashenmoor.wasm?v=20261209-fa06fc6";
+            var params = new URLSearchParams(location.search);
+            var debug = params.has("audiodebug");
+            window.__ashenAudioDebug = debug;
+
+            function unlockAudio(reason) {
+                if (typeof window.__ashenUnlockAudio === "function") {
+                    window.__ashenUnlockAudio(reason || "start");
+                }
+            }
+
+            function setLoadProgress(frac, indeterminate) {
+                var fill = document.getElementById("load-bar-fill");
+                var bar = document.getElementById("load-bar");
+                if (!fill || !bar) return;
+                if (indeterminate) {
+                    bar.classList.add("indet");
+                    fill.style.width = "";
+                } else {
+                    bar.classList.remove("indet");
+                    fill.style.width = Math.max(0, Math.min(100, frac * 100)).toFixed(1) + "%";
+                }
+            }
+
+            function setLoadStatus(text) {
+                var el = document.getElementById("load-status");
+                if (el) el.textContent = text;
+            }
+
+            function hideLoading() {
+                var el = document.getElementById("loading");
+                if (el) el.classList.add("hidden");
+            }
+
+            function showEmail(changeMode) {
+                changingEmail = !!changeMode;
+                var overlay = document.getElementById("email-overlay");
+                var input = document.getElementById("player-email");
+                var err = document.getElementById("email-error");
+                var lead = document.getElementById("email-lead");
+                var note = document.getElementById("email-note");
+                if (!overlay || !input) return;
+                if (err) err.textContent = "";
+                var current = (window.__ashenGetPlayerEmail && window.__ashenGetPlayerEmail()) || "";
+                input.value = current;
+                overlay.classList.toggle("change", changingEmail);
+                if (browserSaves()) {
+                    if (lead) {
+                        lead.textContent = "Enter an email to keep a separate set of saves in this browser, or leave it empty for the shared ones.";
+                    }
+                    if (note) {
+                        note.textContent = "Switching reloads the game. Unsaved progress will be lost. " + BROWSER_NOTE;
+                    }
+                } else if (lead) {
+                    lead.textContent = changingEmail
+                        ? "Switch email to load a different set of saves."
+                        : "Enter your email to save and load your games on this playtest server.";
+                }
+                if (note && !browserSaves()) {
+                    note.textContent = changingEmail
+                        ? "Switching to a different email reloads the game. Unsaved progress will be lost. There is no password — anyone who knows the address can load those saves."
+                        : "Saves are kept under this email on the playtest server. There is no password — anyone who knows the address can load those saves.";
+                }
+                overlay.classList.remove("hidden");
+                if (!current) {
+                    window.setTimeout(function () { input.focus(); }, 50);
+                }
+            }
+
+            function browserSaves() {
+                return typeof window.__ashenSaveMode === "function" && window.__ashenSaveMode() === "browser";
+            }
+
+            var BROWSER_NOTE = "Saves are kept in this browser on this device only. Safari can clear them if you don't play for a few weeks; adding the page to the Home Screen helps.";
+
+            // Browser saves: no email needed, just a tap (which also unlocks sound).
+            function showStart() {
+                var start = document.getElementById("start");
+                if (!start) return;
+                var note = start.querySelector(".note");
+                if (note) {
+                    note.textContent = "Turn the iPad sideways. During play, tap Save/Load on the button row (or F5 / F9 on a Magic Keyboard). " + BROWSER_NOTE;
+                }
+                start.classList.remove("hidden");
+            }
+
+            function hideEmail() {
+                var overlay = document.getElementById("email-overlay");
+                if (overlay) overlay.classList.add("hidden");
+            }
+
+            window.__ashenOpenEmail = function () {
+                showEmail(true);
+            };
+
+            function startGame(reason) {
+                unlockAudio(reason || "start");
+                if (started) return;
+                started = true;
+                hideEmail();
+                hideLoading();
+                var start = document.getElementById("start");
+                if (start) start.classList.add("hidden");
+                if (wasmBuffer) {
+                    var blob = new Blob([wasmBuffer], { type: "application/wasm" });
+                    load(URL.createObjectURL(blob));
+                } else {
+                    load(wasmUrl);
+                }
+                var canvas = document.getElementById("glcanvas");
+                if (canvas) canvas.focus();
+                window.setTimeout(updateSoundHint, 800);
+                window.setTimeout(updateSoundHint, 2500);
+            }
+
+            function fetchWasm() {
+                setLoadStatus("Loading…");
+                setLoadProgress(0, true);
+                fetch(wasmUrl).then(function (r) {
+                    if (!r.ok) throw new Error("Could not download the game (" + r.status + ").");
+                    var total = parseInt(r.headers.get("Content-Length") || "0", 10);
+                    if (!r.body || !r.body.getReader) {
+                        setLoadProgress(0, true);
+                        return r.arrayBuffer();
+                    }
+                    if (total > 0) setLoadProgress(0, false);
+                    else setLoadProgress(0, true);
+                    var reader = r.body.getReader();
+                    var chunks = [];
+                    var received = 0;
+                    function pump() {
+                        return reader.read().then(function (x) {
+                            if (x.done) {
+                                var buf = new Uint8Array(received);
+                                var off = 0;
+                                for (var i = 0; i < chunks.length; i++) {
+                                    buf.set(chunks[i], off);
+                                    off += chunks[i].length;
+                                }
+                                setLoadProgress(1, false);
+                                return buf.buffer;
+                            }
+                            chunks.push(x.value);
+                            received += x.value.byteLength;
+                            if (total > 0) setLoadProgress(received / total, false);
+                            return pump();
+                        });
+                    }
+                    return pump();
+                }).then(function (buf) {
+                    wasmBuffer = buf;
+                    hideLoading();
+                    if (params.has("autostart")) {
+                        startGame("autostart");
+                    } else {
+                        var ready = window.__ashenSaveModeReady || Promise.resolve("server");
+                        ready.then(function (m) {
+                            if (m === "browser") showStart();
+                            else showEmail(false);
+                        });
+                    }
+                }).catch(function () {
+                    setLoadProgress(0, false);
+                    setLoadStatus(browserSaves()
+                        ? "Couldn't download the game. Check your connection and refresh."
+                        : "Couldn't download the game. Check your connection (VPN) and refresh.");
+                });
+            }
+
+            function contextStatus() {
+                var snap = typeof window.__ashenAudioSnapshot === "function" ? window.__ashenAudioSnapshot() : null;
+                if (!snap || !snap.contexts.length) {
+                    return { snap: snap, bad: false, label: "none" };
+                }
+                var bad = snap.contexts.some(function (c) { return c.state === "suspended" || c.state === "interrupted"; });
+                return { snap: snap, bad: bad, label: snap.contexts.map(function (c) { return c.state; }).join(",") };
+            }
+
+            function updateSoundHint() {
+                var hint = document.getElementById("sound-hint");
+                var st = contextStatus();
+                if (hint) {
+                    if (started && st.bad) {
+                        hint.classList.add("show");
+                    } else {
+                        hint.classList.remove("show");
+                    }
+                }
+                renderAudioDebug();
+            }
+            window.__ashenAudioHintUpdate = updateSoundHint;
+
+            function setDebugOpen(open) {
+                var el = document.getElementById("audiodebug");
+                if (!el) return;
+                debug = !!open;
+                window.__ashenAudioDebug = debug;
+                if (debug) {
+                    el.classList.add("show");
+                    el.hidden = false;
+                    renderAudioDebug();
+                } else {
+                    el.classList.remove("show");
+                    el.hidden = true;
+                }
+            }
+
+            function renderAudioDebug() {
+                var el = document.getElementById("audiodebug-log") || document.getElementById("audiodebug");
+                var panel = document.getElementById("audiodebug");
+                if (!el || !debug || typeof window.__ashenAudioSnapshot !== "function") return;
+                var s = window.__ashenAudioSnapshot();
+                var lines = [];
+                lines.push("Ashenmoor audio debug");
+                lines.push("secure=" + s.secure + "  protocol=" + s.protocol);
+                if (s.audioSession) {
+                    lines.push("audioSession present=" + s.audioSession.present + " type=" + (s.audioSession.type || "-") + " state=" + (s.audioSession.state || "-"));
+                }
+                lines.push("ua=" + s.ua);
+                if (!s.contexts.length) {
+                    lines.push("contexts: (none yet)");
+                }
+                s.contexts.forEach(function (c) {
+                    lines.push("ctx[" + c.i + "] state=" + c.state + " rate=" + c.sampleRate);
+                });
+                var u = s.lastUnlock;
+                lines.push("last unlock: " + (u.reason || "-") + (u.at ? " @ " + new Date(u.at).toISOString() : ""));
+                if (u.states && u.states.length) lines.push("  states: " + u.states.join(", "));
+                if (u.error) lines.push("  error: " + u.error);
+                if (s.game) {
+                    lines.push("sounds added=" + s.game.added + " decoded=" + s.game.decoded + " failed=" + s.game.failed + " pending=" + s.game.pending + " live=" + s.game.livePlaybacks);
+                    if (s.game.plays && s.game.plays.length) {
+                        lines.push("plays:");
+                        s.game.plays.forEach(function (p) {
+                            lines.push("  id=" + p.id + " sound=" + p.sound + " vol=" + p.volume + " loop=" + p.repeat + " " + p.ctxState + " " + p.result);
+                        });
+                    } else {
+                        lines.push("plays: none yet");
+                    }
+                }
+                if (s.decodeErrors.length) {
+                    lines.push("decode errors:");
+                    s.decodeErrors.forEach(function (e) { lines.push("  " + e); });
+                } else {
+                    lines.push("decode errors: none");
+                }
+                lines.push("--- log ---");
+                s.log.forEach(function (l) { lines.push(l); });
+                el.textContent = lines.join("\n");
+                if (panel) {
+                    panel.classList.add("show");
+                    panel.hidden = false;
+                }
+            }
+            window.__ashenAudioDebugRender = renderAudioDebug;
+
+            var startEl = document.getElementById("start");
+            // Do not preventDefault: on iOS WebKit that stops click/touchend
+            // from counting as the gesture that can resume AudioContext.
+            // Unlock on the down events too (best effort), but start the game
+            // on pointerup / touchend / click / keydown.
+            ["pointerdown", "touchstart"].forEach(function (ev) {
+                startEl.addEventListener(ev, function () { unlockAudio(ev); }, { capture: true });
+            });
+            ["pointerup", "touchend", "click", "keydown"].forEach(function (ev) {
+                startEl.addEventListener(ev, function () { startGame(ev); }, { once: true });
+            });
+
+            var lastBeepAt = 0, lastHintAt = 0;
+            function onBeep(e) {
+                if (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+                var now = Date.now();
+                if (now - lastBeepAt < 400) return;
+                lastBeepAt = now;
+                unlockAudio("hint");
+                if (typeof window.__ashenTestBeep === "function") {
+                    window.__ashenTestBeep();
+                }
+                window.setTimeout(updateSoundHint, 200);
+            }
+            function onHint(e) {
+                if (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+                var now = Date.now();
+                if (now - lastHintAt < 400) return;
+                lastHintAt = now;
+                unlockAudio("hint");
+                window.setTimeout(updateSoundHint, 200);
+            }
+            ["pointerup", "click"].forEach(function (ev) {
+                document.getElementById("audiobeep").addEventListener(ev, onBeep);
+                document.getElementById("sound-hint").addEventListener(ev, onHint);
+            });
+            document.getElementById("audiodebug-close").addEventListener("click", function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                setDebugOpen(false);
+            });
+            document.getElementById("audiodebug").addEventListener("pointerup", function (e) { e.stopPropagation(); });
+            document.getElementById("audiodebug").addEventListener("click", function (e) { e.stopPropagation(); });
+
+            if (params.has("audiodebug")) {
+                setDebugOpen(true);
+                window.setInterval(renderAudioDebug, 500);
+            }
+            window.setInterval(updateSoundHint, 2000);
+
+            var emailForm = document.getElementById("email-form");
+            var emailInput = document.getElementById("player-email");
+            var emailError = document.getElementById("email-error");
+            var emailChange = document.getElementById("email-change");
+            var emailCancel = document.getElementById("email-cancel");
+            if (emailForm) {
+                emailForm.addEventListener("submit", function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    var email = window.__ashenNormalizeEmail ? window.__ashenNormalizeEmail(emailInput && emailInput.value) : "";
+                    var blank = !String((emailInput && emailInput.value) || "").trim();
+                    if (!email && !(browserSaves() && blank)) {
+                        if (emailError) emailError.textContent = "Please enter a valid email address.";
+                        if (emailInput) emailInput.focus();
+                        return;
+                    }
+                    var prev = (window.__ashenGetPlayerEmail && window.__ashenGetPlayerEmail()) || "";
+                    window.__ashenSetPlayerEmail(email);
+                    if (started && prev && prev !== email) {
+                        location.reload();
+                        return;
+                    }
+                    hideEmail();
+                    if (started) return;
+                    startGame("email");
+                });
+            }
+            if (emailChange) {
+                emailChange.addEventListener("click", function (e) {
+                    e.preventDefault();
+                    if (emailInput) {
+                        emailInput.value = "";
+                        emailInput.focus();
+                    }
+                    if (emailError) emailError.textContent = "";
+                });
+            }
+            if (emailCancel) {
+                emailCancel.addEventListener("click", function (e) {
+                    e.preventDefault();
+                    hideEmail();
+                });
+            }
+            // Stop the canvas from eating keys while the email field is focused.
+            ["pointerup", "pointerdown", "click", "touchend", "keydown", "keyup"].forEach(function (ev) {
+                var overlay = document.getElementById("email-overlay");
+                if (overlay) overlay.addEventListener(ev, function (e) { e.stopPropagation(); });
+            });
+
+            // Start the wasm download immediately so the loading screen can show progress.
+            // ?autostart=1 (headless checks) skips the email overlay once the file is in.
+            fetchWasm();
+        })();
+    </script>
+</body>
+</html>
