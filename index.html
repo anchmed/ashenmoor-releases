@@ -301,7 +301,7 @@
     <canvas id="glcanvas" tabindex="1"></canvas>
 
     <div id="loading" class="overlay" aria-live="polite">
-        <img class="bg" src="loading.jpg?v=20261121-nover" alt="">
+        <img class="bg" src="loading.jpg?v=20261211-cdf32a6" alt="">
         <div class="caption">
             <h1>ASHENMOOR</h1>
             <div class="bar" id="load-bar"><span id="load-bar-fill"></span></div>
@@ -343,20 +343,20 @@
         <pre id="audiodebug-log"></pre>
     </div>
     <!-- gl.js: vendored from miniquad 0.4.11 (macroquad 0.4.16). audio.js: vendored from quad-snd 0.2.8, with iOS unlock in audio-unlock.js. -->
-    <script src="audio-unlock.js?v=20261209-fa06fc6"></script>
-    <script src="gl.js?v=20261209-fa06fc6"></script>
-    <script src="audio.js?v=20261209-fa06fc6"></script>
+    <script src="audio-unlock.js?v=20261211-cdf32a6"></script>
+    <script src="gl.js?v=20261211-cdf32a6"></script>
+    <script src="audio.js?v=20261211-cdf32a6"></script>
     <!-- Where saves go: "server" = the LAN save server (serve.py), "browser" = this
          browser's own storage (the GitHub Pages copy sets this), "auto" = ask
          api/health once at startup. ?saves=server|browser in the URL overrides it. -->
     <script>window.ASHENMOOR_SAVES = "browser";</script>
-    <script src="saves.js?v=20261209-fa06fc6"></script>
+    <script src="saves.js?v=20261211-cdf32a6"></script>
     <script>
         (function () {
             var started = false;
             var wasmBuffer = null;
             var changingEmail = false;
-            var wasmUrl = "ashenmoor.wasm?v=20261209-fa06fc6";
+            var wasmUrl = "ashenmoor.wasm?v=20261211-cdf32a6";
             var params = new URLSearchParams(location.search);
             var debug = params.has("audiodebug");
             window.__ashenAudioDebug = debug;
